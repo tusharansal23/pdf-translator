@@ -1,0 +1,568 @@
+/* =========================================
+   PDF VIEWER CONTAINER
+========================================= */
+
+.pdf-viewer {
+  background: #101b2b;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  overflow: hidden;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* =========================================
+   HEADER
+========================================= */
+
+.pdf-viewer-header {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  padding: 16px;
+  background: #172438;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.pdf-viewer-header h3 {
+  color: #eaf3ff;
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+}
+
+/* =========================================
+   TOOLBAR - NORMAL VIEW
+========================================= */
+
+.pdf-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* Each group stays together where possible */
+
+.pdf-control-group {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px;
+  background: #101b2b;
+  border: 1px solid #293b50;
+  border-radius: 8px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+/* =========================================
+   TOOLBAR BUTTONS
+========================================= */
+
+.pdf-control-group button,
+.pdf-toolbar > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-height: 34px;
+  min-width: 34px;
+
+  padding: 7px 10px;
+
+  background: #24364d;
+  color: #eaf3ff;
+
+  border: none;
+  border-radius: 6px;
+
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+
+  text-align: center;
+  white-space: nowrap;
+
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.pdf-control-group button:hover:not(:disabled),
+.pdf-toolbar > button:hover {
+  background: #0d9488;
+}
+
+.pdf-control-group button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Active fit button */
+
+.pdf-control-group button.fit-active {
+  background: #0d9488;
+  color: white;
+}
+
+/* =========================================
+   ZOOM INPUT
+========================================= */
+
+.pdf-zoom-input {
+  width: 48px;
+  min-width: 42px;
+  height: 30px;
+
+  box-sizing: border-box;
+
+  background: #0b1422;
+  color: #eaf3ff;
+
+  border: 1px solid #334155;
+  border-radius: 5px;
+
+  padding: 5px 2px;
+
+  text-align: center;
+  font-size: 12px;
+  outline: none;
+}
+
+.pdf-zoom-input:focus {
+  border-color: #0d9488;
+}
+
+.pdf-zoom-input::-webkit-inner-spin-button,
+.pdf-zoom-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.pdf-zoom-input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+/* Percentage symbol */
+
+.pdf-control-group span {
+  color: #cbd5e1;
+  font-size: 12px;
+}
+
+/* =========================================
+   ROTATION BUTTONS
+========================================= */
+
+.pdf-control-group button[title*="Rotate"] {
+  min-width: 36px;
+  font-size: 19px;
+  padding: 5px 9px;
+}
+
+.pdf-control-group button[title="Reset rotation"] {
+  font-size: 12px;
+}
+
+/* =========================================
+   FULLSCREEN BUTTON
+========================================= */
+
+.pdf-toolbar .fullscreen-button {
+  background: #0d9488;
+  color: white;
+  font-weight: 600;
+}
+
+/* =========================================
+   VIEWER BODY
+========================================= */
+
+.pdf-viewer-body {
+  display: flex;
+  min-height: 500px;
+  max-height: 700px;
+  background: #0b1422;
+  min-width: 0;
+}
+
+/* =========================================
+   THUMBNAIL SIDEBAR
+========================================= */
+
+.pdf-thumbnail-sidebar {
+  width: 145px;
+  min-width: 145px;
+  padding: 14px 10px;
+  overflow-y: auto;
+
+  background: #111e30;
+
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  box-sizing: border-box;
+}
+
+.thumbnail-heading {
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 15px;
+  text-align: center;
+}
+
+.pdf-thumbnail {
+  width: 100%;
+  padding: 8px 5px;
+  margin-bottom: 12px;
+
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+
+  cursor: pointer;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+
+  transition: 0.2s ease;
+  box-sizing: border-box;
+}
+
+.pdf-thumbnail:hover {
+  background: #24364d;
+}
+
+.pdf-thumbnail.active {
+  background: rgba(13, 148, 136, 0.12);
+  border-color: #0d9488;
+}
+
+.pdf-thumbnail .react-pdf__Page {
+  max-width: 100%;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+
+.pdf-thumbnail canvas {
+  max-width: 100%;
+  height: auto !important;
+}
+
+.pdf-thumbnail span {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.pdf-thumbnail.active span {
+  color: #5eead4;
+  font-weight: 600;
+}
+
+.thumbnail-loading {
+  color: #94a3b8;
+  font-size: 11px;
+  text-align: center;
+}
+
+/* =========================================
+   MAIN PDF AREA
+========================================= */
+
+.pdf-document {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+
+  padding: 25px;
+
+  background: #0b1422;
+  scroll-behavior: auto;
+  overscroll-behavior: contain;
+
+  box-sizing: border-box;
+}
+
+.pdf-document .react-pdf__Page {
+  margin: 0 auto;
+  box-shadow: 0 5px 25px rgba(0, 0, 0, 0.35);
+}
+
+/* =========================================
+   PAGINATION
+========================================= */
+
+.pdf-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+
+  padding: 14px;
+
+  background: #172438;
+  color: #cbd5e1;
+}
+
+.pdf-pagination button {
+  background: #24364d;
+  color: white;
+
+  border: none;
+  padding: 7px 13px;
+
+  border-radius: 7px;
+  cursor: pointer;
+
+  font-size: 12px;
+  transition: 0.2s ease;
+}
+
+.pdf-pagination button:hover:not(:disabled) {
+  background: #0d9488;
+}
+
+.pdf-pagination button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   EMPTY VIEWER
+========================================= */
+
+.pdf-empty {
+  min-height: 500px;
+
+  background: #101b2b;
+  border: 1px dashed #334155;
+  border-radius: 14px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  color: #94a3b8;
+}
+
+.pdf-empty span {
+  font-size: 45px;
+  margin-bottom: 12px;
+}
+
+/* =========================================
+   FULLSCREEN MODE
+========================================= */
+
+.pdf-viewer:fullscreen {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+
+  border-radius: 0;
+  border: none;
+
+  background: #0b1422;
+
+  display: flex;
+  flex-direction: column;
+}
+
+.pdf-viewer:fullscreen .pdf-viewer-header {
+  flex-shrink: 0;
+  padding: 18px 24px;
+}
+
+.pdf-viewer:fullscreen .pdf-toolbar {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pdf-viewer:fullscreen .pdf-control-group {
+  flex: 0 1 auto;
+}
+
+.pdf-viewer:fullscreen .pdf-toolbar > button {
+  flex-shrink: 0;
+}
+
+.pdf-viewer:fullscreen .pdf-control-group button,
+.pdf-viewer:fullscreen .pdf-toolbar > button {
+  padding: 9px 15px;
+  font-size: 13px;
+  min-height: 38px;
+}
+
+.pdf-viewer:fullscreen .pdf-zoom-input {
+  height: 34px;
+  font-size: 13px;
+}
+
+.pdf-viewer:fullscreen .pdf-viewer-body {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+.pdf-viewer:fullscreen .pdf-document {
+  flex: 1;
+  overflow: auto;
+}
+
+.pdf-viewer:fullscreen .pdf-thumbnail-sidebar {
+  width: 170px;
+  min-width: 170px;
+}
+
+/* =========================================
+   RESPONSIVE NORMAL VIEW
+========================================= */
+
+@media (max-width: 900px) {
+  .pdf-toolbar {
+    gap: 8px;
+  }
+
+  .pdf-control-group {
+    flex-wrap: wrap;
+  }
+
+  .pdf-toolbar .fullscreen-button {
+    margin-left: 0;
+  }
+}
+
+/* =========================================
+   MOBILE
+========================================= */
+
+@media (max-width: 600px) {
+  .pdf-viewer-header {
+    padding: 12px;
+  }
+
+  .pdf-toolbar {
+    gap: 8px;
+  }
+
+  .pdf-control-group {
+    gap: 4px;
+    padding: 4px;
+  }
+
+  .pdf-control-group button,
+  .pdf-toolbar > button {
+    padding: 7px 9px;
+    font-size: 12px;
+  }
+
+  .pdf-thumbnail-sidebar {
+    width: 95px;
+    min-width: 95px;
+    padding: 10px 5px;
+  }
+
+  .pdf-document {
+    padding: 12px;
+  }
+
+  .pdf-pagination {
+    gap: 10px;
+    font-size: 12px;
+  }
+
+  .pdf-pagination button {
+    padding: 7px 9px;
+  }
+}
+
+/* =========================================
+   FULLSCREEN RESPONSIVE FALLBACK
+========================================= */
+
+@media (max-width: 900px) {
+  .pdf-viewer:fullscreen .pdf-toolbar {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
+
+/* Common toolbar button styling */
+.pdf-toolbar button {
+  background: #17283d;
+  color: #dce8f5;
+  border: 1px solid #30445c;
+  border-radius: 7px;
+  min-height: 36px;
+  padding: 8px 13px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+/* Hover */
+.pdf-toolbar button:hover {
+  background: #203b55;
+  border-color: #14b8a6;
+  color: #ffffff;
+}
+
+/* Active fit buttons */
+.pdf-toolbar button.active {
+  background: #0f766e;
+  border-color: #14b8a6;
+  color: #ffffff;
+}
+
+/* Zoom and rotation controls stay compact */
+.pdf-control-group button {
+  min-width: 36px;
+  min-height: 34px;
+  padding: 6px 9px;
+}
+
+/* Fullscreen button follows the common button size */
+.pdf-toolbar > button {
+  min-height: 36px;
+  padding: 8px 13px;
+}
+
+/* Fullscreen: slightly larger, same dark theme */
+.pdf-viewer:fullscreen .pdf-toolbar button {
+  min-height: 40px;
+  padding: 9px 15px;
+  font-size: 13px;
+  background: #17283d;
+  color: #dce8f5;
+  border-color: #30445c;
+}
+
+.pdf-viewer:fullscreen .pdf-toolbar button:hover {
+  background: #203b55;
+  border-color: #14b8a6;
+}
+
+.pdf-viewer:fullscreen .pdf-toolbar button.active {
+  background: #0f766e;
+  border-color: #14b8a6;
+}

@@ -23,7 +23,14 @@ from routers.paddle_routes import router as paddle_router
 import models
 from routers.auth_routes import router as auth_router
 
-app = FastAPI(title="PDF Translator Engine")
+app = FastAPI(
+    title="PDF Translator Engine",
+    telemetry={
+        "logs": False,
+        "metrics": False,
+        "tracing": False
+    }
+)
 
 Base.metadata.create_all(bind=engine)
 

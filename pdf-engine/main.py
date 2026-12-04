@@ -19,6 +19,7 @@ from database import get_db
 from datetime import datetime, timezone
 from routers.subscription_routes import router as subscription_router
 from routers.paddle_routes import router as paddle_router
+from fastapi.middleware.cors import CORSMiddleware
 
 import models
 from routers.auth_routes import router as auth_router
@@ -30,6 +31,18 @@ app = FastAPI(
         "metrics": False,
         "tracing": False
     }
+)
+origins = [
+    "https://frontend-hazel-eta-16.vercel.app",
+    "http://localhost:5173",
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 Base.metadata.create_all(bind=engine)

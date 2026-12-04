@@ -29,6 +29,8 @@ function App() {
   const { getUsage } = useAuth();
   const [translatedPdfUrl, setTranslatedPdfUrl] = useState(null);
 
+  const API_URL = import.meta.env.VITE_API_BASE_URL;
+
   useEffect(() => {
     return () => {
       if (translatedPdfUrl) {
@@ -104,7 +106,7 @@ function App() {
       formData.append("file", selectedFile);
 
       const response = await fetch(
-        "http://localhost:8000/detect-language",
+        `${API_URL}/detect-language`,
         {
           method: "POST",
           body: formData,
@@ -146,7 +148,7 @@ function App() {
       formData.append("target_language", targetLanguage);
 
       const response = await fetch(
-        "http://localhost:8000/translate-pdf/download",
+        `${API_URL}/translate-pdf/download`,
         {
           method: "POST",
           headers: {

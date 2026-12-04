@@ -51,17 +51,6 @@ app.include_router(auth_router)
 app.include_router(subscription_router)
 app.include_router(paddle_router)
 
-# Allow communication with our future React frontend
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-                "http://localhost:3000",
-                "http://localhost:5173"
-            ],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 MAX_FILE_SIZE = 20 * 1024 * 1024  # 20 MB
 

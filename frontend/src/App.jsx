@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { initializePaddle } from "@paddle/paddle-js";
 
 import Header from "./components/Header";
 import FileUpload from "./components/FileUpload";
@@ -51,7 +52,7 @@ function App() {
   }
 
 
-  function handleSelectPlan(plan) {
+  async function handleSelectPlan(plan) {
     if (plan === "free") {
       if (isAuthenticated) {
         goHome();
@@ -61,10 +62,64 @@ function App() {
       return;
     }
 
-    // Payment integration will be implemented in a later step.
-    alert(
-      `${plan.charAt(0).toUpperCase() + plan.slice(1)} plan checkout is coming soon!`
-    );
+    if (!isAuthenticated || !token) {
+      setPage("login");
+      return;
+    }
+
+    if (!["pro", "business"].includes(plan)) {
+      return;
+    }
+
+    try {
+      const clientToken = import.meta.env.VITE_PADDLE_CLIENT_TOKEN;
+
+      if (!clientToken) {
+        throw new Error("Paddle client token is missing.");
+      }
+
+      if (!window.pdfTranslatePaddlePromise) {
+        window.pdfTranslatePaddlePromise = initializePaddle({
+          environment: "sandbox",
+          token: clientToken,
+        }).catch((err) => {
+          window.pdfTranslatePaddlePromise = null;
+          throw err;
+        });
+      }
+
+      const paddle = await window.pdfTranslatePaddlePromise;
+
+      if (!paddle) {
+        throw new Error("Unable to initialize Paddle checkout.");
+      }
+
+      const response = await fetch(`${API_URL}/paddle/create-checkout`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ plan }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.detail || "Unable to create checkout.");
+      }
+
+      if (!data.transaction_id) {
+        throw new Error("The server did not return a Paddle transaction ID.");
+      }
+
+      paddle.Checkout.open({
+        transactionId: data.transaction_id,
+      });
+    } catch (err) {
+      console.error("Paddle checkout error:", err);
+      alert(err.message || "Unable to open checkout. Please try again.");
+    }
   }
 
 

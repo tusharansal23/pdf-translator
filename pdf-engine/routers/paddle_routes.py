@@ -297,11 +297,34 @@ async def create_checkout(
                             "quantity": 1
                         })
 
+                    # Clear any pending scheduled change separately.
+                    # Paddle does not allow this field to be combined
+                    # with other subscription updates.
+                    if subscription.get("scheduled_change") is not None:
+
+                        clear_schedule_response = await client.patch(
+                            f"{PADDLE_API_BASE}/subscriptions/{subscription_id}",
+                            json={"scheduled_change": None},
+                            headers=headers
+                        )
+
+                        if clear_schedule_response.status_code not in (200, 201):
+
+                            print(
+                                "Paddle scheduled change clearing error:",
+                                clear_schedule_response.text
+                            )
+
+                            raise HTTPException(
+                                status_code=502,
+                                detail="Could not clear the pending subscription change. Your existing plan has not been changed."
+                            )
+
+                    # Apply the requested plan change.
                     update_payload = {
                         "items": updated_items,
                         "proration_billing_mode": "prorated_immediately",
-                        "on_payment_failure": "prevent_change",
-                        "scheduled_change": None
+                        "on_payment_failure": "prevent_change"
                     }
 
                     update_response = await client.patch(

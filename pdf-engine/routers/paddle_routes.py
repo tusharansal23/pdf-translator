@@ -135,7 +135,7 @@ def get_plan_from_price_id(price_id):
 
 
 # --------------------------------------------------
-# CREATE CHECKOUT
+# CREATE CHECKOUT / UPDATE SUBSCRIPTION
 # --------------------------------------------------
 
 @router.post("/create-checkout")
@@ -145,18 +145,13 @@ async def create_checkout(
     db: Session = Depends(get_db)
 ):
 
-    price_ids = {
-        plan: config["price_id"]
-        for plan, config in PLAN_CONFIG.items()
-    }
-
-    if request.plan not in price_ids:
+    if request.plan not in PLAN_CONFIG:
         raise HTTPException(
             status_code=400,
             detail="Invalid subscription plan"
         )
 
-    price_id = price_ids[request.plan]
+    price_id = PLAN_CONFIG[request.plan]["price_id"]
 
     if not price_id:
         raise HTTPException(
@@ -164,34 +159,25 @@ async def create_checkout(
             detail="Price ID is not configured"
         )
 
-    api_key = os.getenv(
-        "PADDLE_API_KEY",
-        ""
-    ).strip()
-
+    api_key = os.getenv("PADDLE_API_KEY", "").strip()
     api_key = api_key.strip('"').strip("'")
 
     if api_key.lower().startswith("bearer "):
         api_key = api_key[7:].strip()
 
-    if not api_key.startswith("pdl_sdbx_apikey_"):
+    environment = os.getenv("PADDLE_ENVIRONMENT", "sandbox").lower()
+
+    expected_prefix = (
+        "pdl_sdbx_apikey_"
+        if environment == "sandbox"
+        else "pdl_live_apikey_"
+    )
+
+    if not api_key.startswith(expected_prefix):
         raise HTTPException(
             status_code=500,
-            detail="Invalid Paddle Sandbox API key format"
+            detail="Invalid Paddle API key format"
         )
-
-    payload = {
-        "items": [
-            {
-                "price_id": price_id,
-                "quantity": 1
-            }
-        ],
-        "custom_data": {
-            "user_id": str(current_user.id),
-            "plan": request.plan
-        }
-    }
 
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -200,6 +186,191 @@ async def create_checkout(
     }
 
     try:
+
+        # --------------------------------------------------
+        # CHECK EXISTING SUBSCRIPTION
+        # --------------------------------------------------
+
+        if current_user.provider_subscription_id:
+
+            subscription_id = current_user.provider_subscription_id
+
+            async with httpx.AsyncClient(timeout=30.0) as client:
+
+                response = await client.get(
+                    f"{PADDLE_API_BASE}/subscriptions/{subscription_id}",
+                    headers=headers
+                )
+
+                if response.status_code != 200:
+                    print(
+                        "Paddle subscription lookup error:",
+                        response.text
+                    )
+
+                    raise HTTPException(
+                        status_code=502,
+                        detail="Could not verify your existing subscription. Please try again."
+                    )
+
+                subscription = response.json().get("data", {})
+
+                # Verify that this subscription belongs to this user.
+                paddle_customer_id = subscription.get("customer_id")
+
+                if (
+                    current_user.provider_customer_id
+                    and paddle_customer_id
+                    != current_user.provider_customer_id
+                ):
+                    raise HTTPException(
+                        status_code=403,
+                        detail="Subscription ownership verification failed"
+                    )
+
+                subscription_status = subscription.get("status")
+
+                # --------------------------------------------------
+                # ACTIVE SUBSCRIPTION: UPDATE EXISTING PLAN
+                # --------------------------------------------------
+
+                if subscription_status == "active":
+
+                    existing_items = subscription.get("items", [])
+
+                    current_plan = None
+
+                    for item in existing_items:
+                        existing_price = item.get("price") or {}
+                        existing_price_id = existing_price.get("id")
+
+                        detected_plan = get_plan_from_price_id(
+                            existing_price_id
+                        )
+
+                        if detected_plan:
+                            current_plan = detected_plan
+                            break
+
+                    if current_plan == request.plan:
+                        return {
+                            "success": True,
+                            "action": "unchanged",
+                            "plan": request.plan,
+                            "message": "You are already subscribed to this plan."
+                        }
+
+                    # Preserve other subscription items, such as add-ons.
+                    # Replace the existing plan item with the requested plan.
+                    updated_items = []
+                    plan_item_added = False
+
+                    for item in existing_items:
+
+                        existing_price = item.get("price") or {}
+                        existing_price_id = existing_price.get("id")
+
+                        detected_plan = get_plan_from_price_id(
+                            existing_price_id
+                        )
+
+                        if detected_plan:
+
+                            if not plan_item_added:
+                                updated_items.append({
+                                    "price_id": price_id,
+                                    "quantity": 1
+                                })
+                                plan_item_added = True
+
+                            continue
+
+                        if existing_price_id:
+                            updated_items.append({
+                                "price_id": existing_price_id,
+                                "quantity": item.get("quantity", 1)
+                            })
+
+                    if not plan_item_added:
+                        updated_items.append({
+                            "price_id": price_id,
+                            "quantity": 1
+                        })
+
+                    update_payload = {
+                        "items": updated_items,
+                        "proration_billing_mode": "prorated_immediately",
+                        "on_payment_failure": "prevent_change",
+                        "scheduled_change": None
+                    }
+
+                    update_response = await client.patch(
+                        f"{PADDLE_API_BASE}/subscriptions/{subscription_id}",
+                        json=update_payload,
+                        headers=headers
+                    )
+
+                    if update_response.status_code not in (200, 201):
+
+                        print(
+                            "Paddle subscription update error:",
+                            update_response.text
+                        )
+
+                        raise HTTPException(
+                            status_code=502,
+                            detail="Paddle could not apply the plan change. Your existing subscription has not been changed."
+                        )
+
+                    return {
+                        "success": True,
+                        "action": "updated",
+                        "plan": request.plan,
+                        "message": "Your subscription plan has been updated."
+                    }
+
+                # --------------------------------------------------
+                # CANCELED SUBSCRIPTION: ALLOW NEW CHECKOUT
+                # --------------------------------------------------
+
+                elif subscription_status == "canceled":
+
+                    current_user.provider_subscription_id = None
+                    current_user.plan = "free"
+                    current_user.subscription_status = "free"
+                    current_user.translation_limit = 5
+                    current_user.billing_period_start = None
+                    current_user.billing_period_end = None
+
+                    db.commit()
+
+                else:
+
+                    raise HTTPException(
+                        status_code=409,
+                        detail=(
+                            f"Your existing subscription is currently "
+                            f"{subscription_status}. Please resolve its "
+                            f"status before changing plans."
+                        )
+                    )
+
+        # --------------------------------------------------
+        # NO ACTIVE SUBSCRIPTION: CREATE NEW CHECKOUT
+        # --------------------------------------------------
+
+        payload = {
+            "items": [
+                {
+                    "price_id": price_id,
+                    "quantity": 1
+                }
+            ],
+            "custom_data": {
+                "user_id": str(current_user.id),
+                "plan": request.plan
+            }
+        }
 
         async with httpx.AsyncClient(timeout=30.0) as client:
 
@@ -221,10 +392,7 @@ async def create_checkout(
                 detail="Unable to create Paddle checkout"
             )
 
-        result = response.json()
-
-        transaction = result.get("data", {})
-
+        transaction = response.json().get("data", {})
         transaction_id = transaction.get("id")
 
         if not transaction_id:
@@ -235,11 +403,14 @@ async def create_checkout(
 
         return {
             "success": True,
+            "action": "checkout",
             "transaction_id": transaction_id,
             "plan": request.plan
         }
 
-    except httpx.RequestError:
+    except httpx.RequestError as error:
+
+        print("Paddle connection error:", str(error))
 
         raise HTTPException(
             status_code=503,
@@ -247,7 +418,6 @@ async def create_checkout(
         )
 
 
-# --------------------------------------------------
 # PADDLE WEBHOOK
 # --------------------------------------------------
 
@@ -365,7 +535,11 @@ async def paddle_webhook(
 
         # For a new subscription, use the user ID
         # passed through checkout custom_data.
-        if not user and user_id:
+        if (
+            not user
+            and event_type == "subscription.created"
+            and user_id
+        ):
 
             try:
                 user_id = int(user_id)
@@ -386,10 +560,42 @@ async def paddle_webhook(
 
         if not user:
 
+            # Only subscription.created may establish a new
+            # subscription-to-user association using custom_data.
+            # Ignore unmatched updates/cancellations.
+            if event_type != "subscription.created":
+                db.commit()
+
+                return {
+                    "success": True,
+                    "message": "Unmatched subscription event ignored"
+                }
+
             raise HTTPException(
                 status_code=400,
-                detail="Could not identify subscription owner"
+                detail="Could not identify new subscription owner"
             )
+
+        # Ignore delayed events belonging to an older subscription.
+        # Never let an old subscription overwrite the current one.
+        if (
+            subscription_id
+            and user.provider_subscription_id
+            and user.provider_subscription_id != subscription_id
+        ):
+
+            print(
+                f"Ignoring stale Paddle event: {event_type}, "
+                f"subscription_id={subscription_id}, "
+                f"current_subscription_id={user.provider_subscription_id}"
+            )
+
+            db.commit()
+
+            return {
+                "success": True,
+                "message": "Stale subscription event ignored"
+            }
 
         status = event_data.get("status")
 
@@ -429,6 +635,10 @@ async def paddle_webhook(
             user.billing_period_start = None
 
             user.billing_period_end = None
+
+            # Clear the subscription reference so a new checkout
+            # can be created after cancellation takes effect.
+            user.provider_subscription_id = None
 
         # --------------------------------------------------
         # ACTIVE SUBSCRIPTION

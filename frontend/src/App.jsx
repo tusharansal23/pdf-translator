@@ -109,8 +109,21 @@ function App() {
         throw new Error(data.detail || "Unable to create checkout.");
       }
 
-      if (!data.transaction_id) {
-        throw new Error("The server did not return a Paddle transaction ID.");
+      if (data.action === "updated") {
+        alert(
+          "Your plan change was accepted by Paddle. Your account details will update shortly."
+        );
+        goHome();
+        return;
+      }
+
+      if (data.action === "unchanged") {
+        alert(data.message || "You are already subscribed to this plan.");
+        return;
+      }
+
+      if (data.action !== "checkout" || !data.transaction_id) {
+        throw new Error("Unable to process your subscription request.");
       }
 
       paddle.Checkout.open({

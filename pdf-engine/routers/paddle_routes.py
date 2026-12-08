@@ -576,26 +576,102 @@ async def paddle_webhook(
                 detail="Could not identify new subscription owner"
             )
 
-        # Ignore delayed events belonging to an older subscription.
-        # Never let an old subscription overwrite the current one.
+        # If a different subscription is already associated with
+        # this user, compare creation dates before accepting a new one.
         if (
             subscription_id
             and user.provider_subscription_id
             and user.provider_subscription_id != subscription_id
         ):
 
-            print(
-                f"Ignoring stale Paddle event: {event_type}, "
-                f"subscription_id={subscription_id}, "
-                f"current_subscription_id={user.provider_subscription_id}"
+            # Updates and cancellations must match the current
+            # subscription. Only subscription.created can replace it.
+            if event_type != "subscription.created":
+                print(
+                    f"Ignoring stale Paddle event: {event_type}, "
+                    f"subscription_id={subscription_id}"
+                )
+
+                db.commit()
+
+                return {
+                    "success": True,
+                    "message": "Stale subscription event ignored"
+                }
+
+            incoming_created = parse_paddle_datetime(
+                event_data.get("created_at")
             )
 
-            db.commit()
+            api_key = os.getenv("PADDLE_API_KEY", "").strip()
+            api_key = api_key.strip('"').strip("'")
 
-            return {
-                "success": True,
-                "message": "Stale subscription event ignored"
+            if api_key.lower().startswith("bearer "):
+                api_key = api_key[7:].strip()
+
+            headers = {
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+                "Paddle-Version": "1"
             }
+
+            try:
+                async with httpx.AsyncClient(timeout=30.0) as client:
+                    existing_response = await client.get(
+                        f"{PADDLE_API_BASE}/subscriptions/"
+                        f"{user.provider_subscription_id}",
+                        headers=headers
+                    )
+
+            except httpx.RequestError as error:
+                print("Paddle subscription comparison failed:", str(error))
+                raise HTTPException(
+                    status_code=503,
+                    detail="Could not verify subscription order"
+                )
+
+            if existing_response.status_code != 200:
+                print(
+                    "Paddle existing subscription lookup failed:",
+                    existing_response.status_code,
+                    existing_response.text
+                )
+                raise HTTPException(
+                    status_code=503,
+                    detail="Could not verify existing subscription"
+                )
+
+            existing_data = existing_response.json().get("data", {})
+
+            existing_created = parse_paddle_datetime(
+                existing_data.get("created_at")
+            )
+
+            if not incoming_created or not existing_created:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Could not compare subscription creation dates"
+                )
+
+            if incoming_created <= existing_created:
+                print(
+                    f"Ignoring older subscription.created event: "
+                    f"incoming={subscription_id}, "
+                    f"current={user.provider_subscription_id}"
+                )
+
+                db.commit()
+
+                return {
+                    "success": True,
+                    "message": "Older subscription event ignored"
+                }
+
+            print(
+                f"Accepting newer subscription: "
+                f"{subscription_id} replaces "
+                f"{user.provider_subscription_id}"
+            )
 
         status = event_data.get("status")
 

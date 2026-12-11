@@ -80,7 +80,7 @@ function App() {
 
       if (!window.pdfTranslatePaddlePromise) {
         window.pdfTranslatePaddlePromise = initializePaddle({
-          environment: "sandbox",
+          environment: "production",
           token: clientToken,
         }).catch((err) => {
           window.pdfTranslatePaddlePromise = null;

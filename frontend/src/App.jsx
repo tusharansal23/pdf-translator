@@ -9,11 +9,51 @@ import Login from "./components/Login";
 import Register from "./components/Register";
 import { useAuth } from "./context/AuthContext";
 import Pricing from "./components/Pricing";
+import PrivacyPolicy from "./components/PrivacyPolicy";
+import TermsOfService from "./components/TermsOfService";
+import RefundPolicy from "./components/RefundPolicy";
 
 import "./App.css";
 
 function App() {
-  const [page, setPage] = useState("home");
+  const getPageFromPath = () => {
+    const path = window.location.pathname.replace(/\/+$/, "") || "/";
+
+    const routes = {
+      "/": "home",
+      "/privacy": "privacy",
+      "/terms": "terms",
+      "/refund-policy": "refund",
+    };
+
+    return routes[path] || "home";
+  };
+  function navigateTo(nextPage) {
+    const routes = {
+      home: "/",
+      privacy: "/privacy",
+      terms: "/terms",
+      refund: "/refund-policy",
+    };
+
+    window.history.pushState({}, "", routes[nextPage] || "/");
+    setPage(nextPage);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  useEffect(() => {
+    function handlePopState() {
+      setPage(getPageFromPath());
+    }
+
+    window.addEventListener("popstate", handlePopState);
+
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+    };
+  }, []);
+
+  const [page, setPage] = useState(getPageFromPath);
 
   const [file, setFile] = useState(null);
   const [targetLanguage, setTargetLanguage] = useState("");
@@ -41,8 +81,7 @@ function App() {
   }, [translatedPdfUrl]);
 
   function goHome() {
-    setPage("home");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    navigateTo("home");
   }
 
   function handleAuthSuccess() {
@@ -274,10 +313,9 @@ function App() {
   return (
     <div className="app">
       <Header
-        onLogin={() => setPage("login")}
-        onRegister={() => setPage("register")}
-        onHome={goHome}
-        onPricing={() => setPage("pricing")}
+        onLogin={() => navigateTo("login")}
+        onRegister={() => navigateTo("register")}
+        onPricing={() => navigateTo("pricing")}
       />
 
       {page === "login" && (
@@ -478,8 +516,33 @@ function App() {
         </main>
       )}
 
+      {page === "privacy" && (
+        <PrivacyPolicy onHome={goHome} />
+      )}
+
+      {page === "terms" && (
+        <TermsOfService onHome={goHome} />
+      )}
+
+      {page === "refund" && (
+        <RefundPolicy onHome={goHome} />
+      )}
+
+
       <footer>
-        © 2026 PDFTranslate. All rights reserved.
+        <span>© 2026 PDFTranslate. All rights reserved.</span>
+
+        <div className="footer-links">
+          <button onClick={() => navigateTo("privacy")}>
+            Privacy Policy
+          </button>
+          <button onClick={() => navigateTo("terms")}>
+            Terms of Service
+          </button>
+          <button onClick={() => navigateTo("refund")}>
+            Refund Policy
+          </button>
+        </div>
       </footer>
     </div>
   );

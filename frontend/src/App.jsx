@@ -21,6 +21,7 @@ function App() {
 
     const routes = {
       "/": "home",
+      "/pricing": "pricing",
       "/privacy": "privacy",
       "/terms": "terms",
       "/refund-policy": "refund",
@@ -31,6 +32,7 @@ function App() {
   function navigateTo(nextPage) {
     const routes = {
       home: "/",
+      pricing: "/pricing",
       privacy: "/privacy",
       terms: "/terms",
       refund: "/refund-policy",

@@ -33,6 +33,8 @@ app = FastAPI(
     }
 )
 origins = [
+    "https://ansallabs.xyz",
+    "https://www.ansallabs.xyz",
     "https://frontend-hazel-eta-16.vercel.app",
     "http://localhost:5173",
 ]
